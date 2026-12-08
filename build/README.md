@@ -1,5 +1,7 @@
 # Build oficial da Harpia Linux
 
+> **Nota:** o estado abaixo é de uma etapa anterior. O estado atual dos módulos está no [README](../README.pt-BR.md#estado-atual).
+
 ## Estado
 
 - 01–71: validados incrementalmente na VM.

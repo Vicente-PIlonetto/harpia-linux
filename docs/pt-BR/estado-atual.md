@@ -1,5 +1,7 @@
 # Estado atual e evidências
 
+> **Nota:** esta página descreve uma etapa anterior do projeto. O estado atual dos módulos está no [README](../../README.pt-BR.md#estado-atual).
+
 ## Evidência histórica
 
 A cópia sanitizada coletada da VM permanece em:

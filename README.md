@@ -1,589 +1,210 @@
 <div align="center">
 
+**English** · [Português (Brasil)](README.pt-BR.md)
+
 <img src="assets/branding/harpia-logo.png" alt="Harpia Linux logo" width="280">
 
 # Harpia Linux
 
-### Linux sob seu controle.
+### Linux under your control.
 
-Distribuição Linux experimental construída do zero com Linux From Scratch, com foco em transparência, modularidade, recuperação e liberdade de escolha.
+An experimental Linux distribution built from scratch with Linux From Scratch, focused on transparency, modularity, recovery and freedom of choice.
 
-**Base atual:** LFS 13.1-systemd · x86_64  
-**Boot planejado:** UKI + systemd-boot  
+**Current base:** LFS 13.1-systemd · x86_64  
+**Planned boot:** UKI + systemd-boot  
 **Filesystem:** Btrfs  
-**Perfis planejados:** Server estável · Desktop semirrolling
+**Planned profiles:** stable Server · semi-rolling Desktop
 
 </div>
 
 ---
 
-## Estado atual
+## Overview
 
-A Harpia está sendo construída e validada incrementalmente em VM. Ainda não existe release para uso diário.
+Harpia is being built and validated step by step in a virtual machine. There is no release for daily use, and the system has not booted on its own yet: the first boot is planned as module 165.
 
-| Área | Estado |
+| Area | Status |
 | --- | :---: |
-| Filosofia e arquitetura | ✅ |
-| Scripts históricos preservados | ✅ |
-| Módulos 01–100 | ✅ validados na VM |
-| Módulos 101–124 | 🟡 implementados, aguardando validação |
-| Configuração/kernel 125–140 | 📌 roadmap congelado |
-| Boot/preflight 141–164 | 📌 roadmap congelado |
-| Primeiro boot | 🎯 módulo 165 |
+| Philosophy and architecture | ✅ |
+| Original VM scripts preserved | ✅ |
+| Modules 01–100 | ✅ validated in the VM |
+| Modules 101–124 | 🟡 implemented, awaiting validation |
+| System configuration and kernel 125–140 | 📌 roadmap frozen |
+| Boot and preflight 141–164 | 📌 roadmap frozen |
+| First boot | 🎯 module 165 |
 
-## Meta congelada até o primeiro boot
+## Motivation
 
-```text
-01–124   sistema base LFS
-125–134  configuração do sistema
-135–140  fstab + kernel
-141–164  boot stack e preparação Harpia
-165      PRIMEIRO BOOT
-```
+The project exists to have a system where every layer is known: what was built, from which source, with which options, and how to get back when something breaks. The guiding idea is:
 
-A definição detalhada está em [`build/roadmap/first-boot.tsv`](build/roadmap/first-boot.tsv).
+> Control when it matters. Automation when it helps. Recovery when something goes wrong.
 
-> Numeração reservada não significa script implementado. Apenas módulos existentes em `build/scripts/` entram no runtime.
+The system should automate repetitive work without hiding from the user what is happening.
 
-## Validação atual
+## How the build works
 
-O sistema base foi validado incrementalmente até o módulo **100 — Kmod**.
+The LFS book is turned into numbered Bash modules under `build/scripts/`, one package or step per module, grouped into phases (host and environment, cross-toolchain, temporary tools, chroot, base system).
 
-O bloco mais recente concluído foi:
+The project's working rules:
 
-```text
-83   Expat
-84   Inetutils
-85   Less
-86   Perl
-87   Autoconf
-88   Automake
-89   OpenSSL
-90   Libelf
-91   Libffi
-92   SQLite
-93   mpdecimal
-94   Python
-95   Flit-Core
-96   Packaging
-97   Wheel
-98   Setuptools
-99   Meson
-100  Kmod
-```
+- reproducibility, with sources pinned by SHA-256 in `scripts/sources.lock.tsv`;
+- incremental validation: each module runs on its own in the VM before any batch run;
+- diagnosis before automation;
+- logs preserved per step, including for tests with known failures;
+- explicit protection for destructive steps;
+- rollback through Btrfs snapshots when needed.
 
-Os módulos **101–124** já possuem scripts implementados e serão validados individualmente na VM antes de qualquer execução em lote.
+The original scripts collected from the VM are kept, sanitized and unedited, in `scripts/imported/lfs-13.1-systemd/` as historical evidence.
 
-Próximo módulo:
+### Fixes found during real validation
 
-```text
-101 — Coreutils
-```
+Running the modules in the VM exposed problems that are now fixed in the build tree:
 
-## Correções descobertas em validação real
+- `config.site` detection of `posix_spawn_*`;
+- `HARP_TIMEZONE` propagated into the chroot;
+- the Expect PTY test isolated from `stdin`;
+- chroot scripts no longer depend on the `$HOME` preserved by `sudo`;
+- explicit protection against accidentally running destructive steps;
+- test suite return codes checked correctly;
+- three-digit module numbers handled by the deploy script;
+- syntax and ShellCheck fixes enforced in CI;
+- pseudo-filesystems remounted after a reboot before continuing in the chroot;
+- `/etc/resolv.conf` created inside LFS so network-dependent tests can resolve DNS.
 
-O teste na VM já revelou e incorporou ajustes importantes:
-
-- `config.site` com detecção de `posix_spawn_*`;
-- propagação de `HARP_TIMEZONE` no chroot;
-- teste PTY do Expect isolado de `stdin`;
-- scripts de chroot sem dependência do `$HOME` preservado por `sudo`;
-- proteção explícita contra execução acidental de etapas destrutivas;
-- validação correta do código de retorno das suítes de teste;
-- suporte correto a módulos com numeração de três dígitos no deploy;
-- correções de sintaxe e ShellCheck incorporadas ao CI;
-- remontagem dos pseudo-filesystems após reboot antes de continuar o chroot;
-- criação de `/etc/resolv.conf` no LFS para permitir resolução DNS durante testes dependentes de rede;
-- logs preservados para testes com falhas conhecidas;
-- validação individual de cada pacote antes de avançar para o próximo módulo.
-
-## Arquitetura planejada
-
-| Área | Direção |
-| --- | --- |
-| Base | LFS 13.1-systemd |
-| Arquitetura inicial | x86_64 |
-| ARM64 | futuro |
-| Boot | UKI + systemd-boot |
-| Filesystem | Btrfs |
-| Rede Server | systemd-networkd |
-| Rede Desktop | NetworkManager |
-| Pacotes | libalpm/pacman + camada própria |
-| Shell de sistema | Bash |
-| Shell de usuário Desktop | Fish |
-| Containers | Podman + Docker |
-| Desktop | KDE Plasma ou Hyprland |
-| Compatibilidade X11 | XWayland |
-| Acesso remoto | Tailscale + WireGuard |
-
-## Build
+## Usage
 
 ```bash
 cd harpia-linux/build
-./validate.sh
-./deploy.sh
-./build.sh --list
+./validate.sh        # structural checks of the build tree
+./deploy.sh          # copy the modules to the build runtime
+./build.sh --list    # list modules and phases
 ```
 
-Na primeira validação de cada módulo, execute-o individualmente.
-
-O projeto prioriza:
-
-- reprodutibilidade;
-- validação incremental;
-- diagnóstico antes de automação;
-- logs preservados;
-- proteção de operações destrutivas;
-- rollback por snapshot quando necessário.
-
-## Estado dos módulos
-
-```text
-01–100    validados na VM
-101–124   implementados, aguardando validação
-125–165   roadmap reservado
-```
-
-### Próximo bloco
-
-```text
-101  Coreutils
-102  Diffutils
-103  Findutils
-104  Groff
-105  GRUB
-106  Gzip
-107  IPRoute2
-108  Kbd
-109  Libpipeline
-110  Make
-111  Patch
-112  Tar
-113  Texinfo
-114  Vim
-115  MarkupSafe
-116  Jinja2
-117  Systemd
-118  D-Bus
-119  Man-DB
-120  Procps-ng
-121  Util-linux
-122  E2fsprogs
-123  Stripping
-124  Cleaning Up
-```
-
-Os módulos `123` e `124` são considerados sensíveis.
-
-O módulo `123 — Stripping` exige liberação explícita:
+On the first validation of each module, run it individually. Example:
 
 ```bash
-HARP_ALLOW_STRIP=1
+HARP_RUN_TESTS=1 HARP_JOBS=8 ~/lfs-build/scripts/83-expat.sh
 ```
 
-O módulo `124 — Cleaning Up` exige:
+Modules `123 — Stripping` and `124 — Cleaning Up` are treated as sensitive and refuse to run without an explicit flag (`HARP_ALLOW_STRIP=1` and `HARP_ALLOW_CLEANUP=1`). A valid Btrfs snapshot must exist before either one.
+
+## Testing
 
 ```bash
-HARP_ALLOW_CLEANUP=1
+cd harpia-linux/build
+./test.sh --bulk --static --modules 101-124          # syntax, permissions and ShellCheck
+sudo ./test.sh --bulk --smoke --modules 101-124      # checks inside the LFS chroot
 ```
 
-Antes dessas etapas, deve existir um snapshot Btrfs válido.
+`test.sh` never runs installation scripts, and smoke tests for modules 123 and 124 are blocked. On every push that touches `build/` or `scripts/`, GitHub Actions runs `bash -n`, ShellCheck and `build/validate.sh` on all scripts except the imported evidence.
 
-## Estrutura
+The planned test matrix is in [docs/pt-BR/matriz-testes.md](docs/pt-BR/matriz-testes.md). A test that has not run stays marked as pending.
+
+## Roadmap to the first boot
+
+The numbering up to the first boot is frozen and defined in [`build/roadmap/first-boot.tsv`](build/roadmap/first-boot.tsv). A reserved number does not mean the script exists; only modules present in `build/scripts/` are part of the runtime.
 
 ```text
-harpia-linux/
-├── assets/
-│   └── branding/
-├── build/
-│   ├── config/
-│   ├── phases/
-│   ├── roadmap/
-│   ├── scripts/
-│   ├── build.sh
-│   ├── deploy.sh
-│   └── validate.sh
-├── desktop/
-├── docs/
-├── fly/
-├── packages/
-├── profiles/
-├── reports/
-├── scripts/
-└── tests/
+01–124   LFS base system
+125–134  system configuration (network, hostname, hosts, devices, clock,
+         console, locale, inputrc, shells, systemd)
+135–140  /etc/fstab and kernel (Linux 7.1.8: prepare, configure, build,
+         modules, install)
+141–164  boot stack and Harpia setup (ESP, systemd-boot, initramfs, UKI,
+         Btrfs root and subvolumes, snapshots, users, network, machine-id,
+         DNS, hardening, linker/service/kernel validation, preflight)
+165      FIRST BOOT
 ```
 
-## Roadmap até o primeiro boot
+Next module: **101 — Coreutils**. Modules 101–124 (Coreutils through Systemd, D-Bus, Util-linux, E2fsprogs, Stripping and Cleaning Up) are written and will be validated one by one.
+
+### Boot
 
 ```text
-LFS base
-   ↓
-Configuração
-   ↓
-Kernel
-   ↓
-UKI + systemd-boot
-   ↓
-Primeiro boot
+UEFI → systemd-boot → UKI → Linux → Btrfs root
 ```
 
-A numeração está congelada da seguinte forma:
+GRUB stays in the base system for compatibility, tools and recovery, but it is not Harpia's planned main bootloader.
 
-```text
-01–124   sistema base LFS
+### Filesystem and recovery
 
-125      configuração geral de rede
-126      hostname
-127      /etc/hosts
-128      dispositivos e módulos
-129      relógio do sistema
-130      console Linux
-131      locale
-132      /etc/inputrc
-133      /etc/shells
-134      configuração systemd
+Btrfs is the planned main filesystem: root on a subvolume, snapshots before critical changes and before the first boot, system rollback, separation between system and user data, and recovery without a full reinstall.
 
-135      /etc/fstab
-136      preparar Linux 7.1.8
-137      configurar kernel
-138      compilar kernel
-139      instalar módulos
-140      instalar artefatos do kernel
+## Planned architecture
 
-141      preparar EFI System Partition
-142      configurar systemd-boot
-143      preparar initramfs
-144      gerar UKI
-145      criar entrada Harpia
-146      configurar root Btrfs
-147      configurar subvolumes Btrfs
-148      snapshots iniciais
-149      configurar conta root
-150      criar usuário Harpia
-151      privilégios administrativos
-152      serviço inicial de rede
-153      machine-id
-154      DNS/resolver
-155      timezone final
-156      validação final de locale
-157      hardening base
-158      validação linker/bibliotecas
-159      validação de serviços systemd
-160      validação kernel/UKI
-161      preflight do primeiro boot
-162      limpeza final
-163      snapshot pré-primeiro-boot
-164      desmontar kernfs
-165      PRIMEIRO BOOT
-```
+| Area | Direction |
+| --- | --- |
+| Base | LFS 13.1-systemd |
+| Initial architecture | x86_64 (ARM64 later) |
+| Boot | UKI + systemd-boot |
+| Filesystem | Btrfs |
+| Server networking | systemd-networkd |
+| Desktop networking | NetworkManager |
+| Packages | libalpm/pacman engine with Harpia's own repositories and recipes ([ADR-0002](docs/decisions/0002-package-management.md)) |
+| System shell | Bash |
+| Desktop user shell | Fish |
+| Containers | Podman + Docker |
+| Desktop | KDE Plasma or Hyprland, with XWayland for X11 apps |
+| Remote access | Tailscale + WireGuard |
 
-## Boot da Harpia
+## After the first boot: Fly
 
-A arquitetura de boot planejada da Harpia é:
-
-```text
-UEFI
-  ↓
-systemd-boot
-  ↓
-UKI
-  ↓
-Linux
-  ↓
-Btrfs root
-```
-
-O GRUB permanece disponível no sistema base por compatibilidade, ferramentas e possibilidade de recuperação, mas **não é o bootloader principal planejado da Harpia**.
-
-A direção principal continua sendo:
-
-```text
-UKI + systemd-boot
-```
-
-## Filesystem e recuperação
-
-A Harpia utiliza Btrfs como filesystem principal planejado.
-
-Objetivos:
-
-- root em subvolume;
-- snapshots antes de alterações críticas;
-- snapshot antes do primeiro boot;
-- integração futura com o Fly;
-- rollback de sistema;
-- separação entre sistema e dados do usuário;
-- recuperação sem depender de reinstalação completa.
-
-Operações destrutivas ou de alto impacto devem ser precedidas por snapshot sempre que possível.
-
-## Roadmap pós-primeiro-boot
-
-Após o primeiro boot:
-
-```text
-Harpia Base
-   ↓
-Fly
-   ↓
-Desktop Base
-   ↓
-Harpialand / Caelestia / Plasma
-   ↓
-Btrfs rollback
-   ↓
-Gerenciamento de pacotes
-   ↓
-Perfis Desktop / Server
-```
-
-A definição inicial está em:
-
-```text
-build/roadmap/post-boot-fly.md
-```
-
-## Fly — orquestrador de perfis e dotfiles
-
-Após o primeiro boot, a Harpia terá um orquestrador próprio chamado **Fly**.
-
-O Fly será responsável por aplicar e manter:
-
-- perfis;
-- dependências;
-- serviços;
-- temas;
-- dotfiles;
-- configurações de desktop;
-- snapshots;
-- rollback.
-
-A arquitetura deve permanecer modular, reexecutável e auditável.
-
-Exemplos planejados:
+After the first boot, Harpia will get its own profile and dotfile orchestrator, **Fly**. It will apply and maintain profiles, dependencies, services, themes, dotfiles, desktop settings, snapshots and rollback. Planned commands:
 
 ```bash
 fly install harpialand
-fly install caelestia
-fly install plasma
-
 fly apply harpialand
 fly status
 fly update
 fly rollback
 ```
 
-A ideia é separar o sistema base das experiências de desktop:
+Fly is meant to be idempotent, modular, reversible, integrated with Btrfs snapshots, aware of user changes (it tells *managed*, *user-modified* and *system-default* files apart) and auditable. Before any destructive change it backs up, snapshots when applicable, applies, validates and keeps a way back.
+
+Three desktop experiences are planned on top of a shared desktop base:
+
+- **Harpialand**: Harpia's own Hyprland setup (dotfiles, themes, keybinds, scripts). Not a fork of Hyprland; the compositor comes from upstream.
+- **Caelestia**: an alternative Hyprland profile based on Caelestia Shell.
+- **KDE Plasma**: a complete desktop independent of the Hyprland stack.
+
+The full plan is in [`build/roadmap/post-boot-fly.md`](build/roadmap/post-boot-fly.md).
+
+## Repository layout
 
 ```text
-harpia-base
-    ↓
-harpia-desktop-base
-    ├── harpialand
-    │     └── Hyprland + dotfiles oficiais da Harpia
-    ├── caelestia
-    │     └── Hyprland + Caelestia Shell / dots
-    └── plasma
+harpia-linux/
+├── assets/branding/   logo
+├── build/             official build tree: config, phases, roadmap, scripts,
+│                      build.sh, deploy.sh, validate.sh, test.sh
+├── desktop/           planned desktop profiles
+├── docs/              documentation and architecture decisions (ADRs)
+├── fly/               planned orchestrator
+├── packages/          recipe template
+├── profiles/          Base, Server and Desktop profiles
+├── reports/           validation reports
+├── scripts/           source verification and the imported VM scripts
+└── tests/             test notes
 ```
 
-O **Harpialand** será a experiência Hyprland oficial da Harpia, baseada em um conjunto próprio de:
+## Known limitations
 
-- dotfiles;
-- temas;
-- keybinds;
-- scripts;
-- integrações.
+- Not bootable yet; there is no installer, image or package manager.
+- Only x86_64 is targeted for now.
+- Validation so far happens in a VM.
+- The Fly orchestrator and the desktop profiles are planned, not implemented.
 
-O **Caelestia** permanecerá como alternativa independente baseada em Hyprland.
+## Contributing
 
-O **KDE Plasma** permanecerá como perfil gráfico completo e independente.
+Read [CONTRIBUTING.md](CONTRIBUTING.md) and [SECURITY.md](SECURITY.md) (in Portuguese) before sending changes. Never send credentials, private keys, tokens, personal IP addresses, disk UUIDs or logs with sensitive information.
 
-Os defaults da distribuição ficarão versionados no sistema e serão aplicados ao usuário pelo Fly sem sobrescrever cegamente todo o `$HOME`.
+## License
 
-## Estrutura planejada do desktop
-
-```text
-desktop/
-├── common/
-│   ├── dotfiles/
-│   ├── services/
-│   ├── themes/
-│   └── packages/
-├── harpialand/
-│   ├── dotfiles/
-│   │   ├── hypr/
-│   │   ├── waybar/
-│   │   ├── rofi/
-│   │   ├── mako/
-│   │   ├── kitty/
-│   │   └── fish/
-│   ├── scripts/
-│   ├── services/
-│   ├── themes/
-│   └── packages.list
-├── caelestia/
-│   ├── dotfiles/
-│   ├── scripts/
-│   └── packages.list
-└── plasma/
-    ├── dotfiles/
-    ├── scripts/
-    └── packages.list
-```
-
-## Estrutura planejada do Fly
-
-```text
-fly/
-├── fly.sh
-├── lib/
-├── stages/
-│   ├── 01-dependencies.sh
-│   ├── 02-graphics.sh
-│   ├── 03-wayland.sh
-│   ├── 04-audio.sh
-│   ├── 05-desktop.sh
-│   ├── 06-dotfiles.sh
-│   ├── 07-themes.sh
-│   ├── 08-services.sh
-│   └── 09-validation.sh
-└── profiles/
-    ├── harpialand.conf
-    ├── caelestia.conf
-    └── plasma.conf
-```
-
-## Princípios do Fly
-
-O Fly deverá ser:
-
-- **idempotente:** poder ser executado novamente sem quebrar a instalação;
-- **modular:** cada etapa separada;
-- **reversível:** permitir backup e rollback;
-- **integrado ao Btrfs:** snapshots antes de alterações críticas;
-- **consciente de alterações do usuário:** não sobrescrever configurações modificadas sem controle;
-- **auditável:** alterações rastreáveis;
-- **extensível:** permitir novos perfis no futuro.
-
-O sistema deverá distinguir arquivos:
-
-```text
-managed
-user-modified
-system-default
-```
-
-Antes de alterações destrutivas, o Fly deverá:
-
-```text
-1. criar backup
-2. criar snapshot quando aplicável
-3. aplicar mudanças
-4. validar
-5. permitir rollback
-```
-
-## Perfis de desktop planejados
-
-A Harpia Desktop terá três experiências principais:
-
-```text
-1. Harpialand
-   Hyprland + dotfiles oficiais da Harpia
-
-2. Caelestia
-   Hyprland + Caelestia Shell / dots
-
-3. KDE Plasma
-```
-
-### Harpialand
-
-O **Harpialand** será o conjunto oficial de dotfiles e integrações Hyprland da Harpia Linux.
-
-Ele poderá incluir:
-
-- Hyprland;
-- Waybar;
-- launcher;
-- notificações;
-- lockscreen;
-- idle manager;
-- wallpaper;
-- terminal padrão;
-- Fish;
-- temas Harpia;
-- keybinds oficiais;
-- scripts próprios;
-- PipeWire;
-- WirePlumber;
-- XDG portals;
-- XWayland;
-- integração com o Fly.
-
-O Harpialand **não será um fork do Hyprland**.
-
-O compositor continuará vindo do projeto upstream.
-
-A Harpia fornecerá a experiência visual, configurações e integrações sobre ele.
-
-### Caelestia
-
-O **Caelestia** será mantido como perfil alternativo sobre Hyprland.
-
-A Harpia não dependerá visualmente dele para existir.
-
-O Fly poderá instalar e configurar suas dependências quando o perfil for escolhido.
-
-### Plasma
-
-O KDE Plasma permanecerá como alternativa completa e independente da pilha Hyprland.
-
-## Filosofia
-
-A Harpia busca equilibrar:
-
-```text
-controle
-+
-automação
-+
-transparência
-+
-recuperação
-```
-
-O sistema deve automatizar tarefas repetitivas sem esconder do usuário o que está acontecendo.
-
-A filosofia geral é:
-
-> Controle quando importa. Automação quando ajuda. Recuperação quando algo dá errado.
-
-## Contribuindo
-
-Consulte:
-
-```text
-CONTRIBUTING.md
-SECURITY.md
-docs/
-```
-
-antes de enviar alterações.
-
-Não envie:
-
-- credenciais;
-- chaves privadas;
-- tokens;
-- IPs pessoais;
-- UUIDs de discos;
-- logs contendo informações sensíveis.
+No license has been chosen for Harpia's original code yet; see [LICENSE-STATUS.md](LICENSE-STATUS.md). Being public does not grant an open-source license. Third-party components keep their own licenses.
 
 ---
 
 <div align="center">
 
-**Controle quando importa. Automação quando ajuda. Recuperação quando algo dá errado.**
+**Control when it matters. Automation when it helps. Recovery when something goes wrong.**
 
 </div>
